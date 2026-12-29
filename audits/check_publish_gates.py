@@ -13,6 +13,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 from scripts.pipeline.policy_loader import load_policy
+from scripts.pipeline.editorial import calculate_content_hash
 
 FORBIDDEN_LEAKAGE_PATTERNS = [
     r"selection_reason",
@@ -25,6 +26,21 @@ FORBIDDEN_LEAKAGE_PATTERNS = [
 ]
 
 def audit_report(report_data: dict, policy: dict) -> bool:
+    if not isinstance(report_data, dict) or report_data.get("schema_version") != 2:
+        return False
+    data = report_data.get("public_data")
+    if not isinstance(data, dict) or not isinstance(data.get("desks"), dict):
+        return False
+    if set(data["desks"]) != {"中国", "国际", "财经", "前沿科技"}:
+        return False
+    for desk, stories in data["desks"].items():
+        if not isinstance(stories, list) or not all(
+            isinstance(story, dict) and story.get("desk") == desk
+            and isinstance(story.get("event_id"), str) and story["event_id"].strip()
+            and isinstance(story.get("title"), str) and story["title"].strip()
+            for story in stories
+        ):
+            return False
     errors = []
     public_data = report_data.get("public_data", {})
     desks = public_data.get("desks", {})
@@ -38,7 +54,8 @@ def audit_report(report_data: dict, policy: dict) -> bool:
 
     # 2. Content Hash check
     chash = public_data.get("content_hash")
-    if not chash or len(chash) < 8:
+    expected = calculate_content_hash({k: v for k, v in public_data.items() if k != "content_hash"})
+    if chash != expected or report_data.get("content_hash") != expected:
         errors.append("Invalid or missing content_hash in public_data")
 
     # 3. Leakage check in serialized public JSON

@@ -26,7 +26,22 @@ def run_pipeline(inbox_path: Path, output_dir: Path, reference_time: datetime = 
     with open(inbox_path, "r", encoding="utf-8") as f:
         inbox_data = json.load(f)
     
-    candidates = inbox_data if isinstance(inbox_data, list) else inbox_data.get("candidates", [])
+    if isinstance(inbox_data, list):
+        inbox_data = {"candidates": inbox_data}
+    if not isinstance(inbox_data, dict) or not isinstance(inbox_data.get("candidates"), list):
+        raise ValueError("Expected a candidate list or an object with a candidates array")
+    candidates = inbox_data["candidates"]
+    for index, item in enumerate(candidates):
+        required = ("event_id", "title", "desk", "event_time")
+        if not isinstance(item, dict) or any(
+            not isinstance(item.get(key), str) or not item[key].strip() for key in required
+        ):
+            raise ValueError(f"Invalid candidate at index {index}")
+        if item["desk"] not in {"中国", "国际", "财经", "前沿科技"}:
+            raise ValueError(f"Unknown desk at index {index}")
+        score = item.get("news_importance", 50)
+        if type(score) not in (int, float) or not 0 <= score <= 100:
+            raise ValueError(f"Invalid importance at index {index}")
 
     # 2. 给事中: Run gates
     verified_results = []
@@ -38,7 +53,7 @@ def run_pipeline(inbox_path: Path, output_dir: Path, reference_time: datetime = 
             seen_ids.add(item["event_id"])
 
     # 3. 丞相: Finalize
-    forecast_summary = inbox_data.get("forecast_summary", "今日聚焦重要政策调整、全球地缘动态与前沿开源大模型突破。")
+    forecast_summary = inbox_data.get("forecast_summary", "")
     final_report = finalize_edition(
         verified_results=verified_results,
         policy=policy,

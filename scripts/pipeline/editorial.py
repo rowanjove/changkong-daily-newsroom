@@ -95,15 +95,9 @@ def finalize_edition(
 
     # 3. Trends & Tomorrow items (fallback defaults if not provided)
     if trends is None:
-        trends = [
-            "前沿模型迭代持续聚焦多模态与推理成本下探",
-            "全球宏观预期在主要央行政策落地前保持博弈"
-        ]
+        trends = []
     if tomorrow is None:
-        tomorrow = [
-            "关注明日高频经济数据与重点行业财报发布",
-            "跟进重点开源生态项目新一轮更新与兼容表现"
-        ]
+        tomorrow = []
 
     public_payload = {
         "iso_date": iso_date,
